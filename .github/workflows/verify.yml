@@ -1,0 +1,76 @@
+name: Verify and publish
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -ntp spotless:check verify
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Type check, conformance and browser workflows
+        working-directory: web
+        run: |
+          npm ci
+          npm run format
+          npm test
+          npm run build
+          npx playwright install --with-deps --only-shell chromium
+          npm run e2e
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: evidence
+          path: |
+            **/target/surefire-reports/*.xml
+            verification-core/target/vectors.json
+            web/test-results/*.png
+      - uses: actions/upload-pages-artifact@v5.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: {persist-credentials: false}
+      - name: Build and exercise API and worker
+        run: |
+          export POSTGRES_PASSWORD=$(openssl rand -hex 24) ADMIN_TOKEN=$(openssl rand -hex 32)
+          trap 'docker compose down -v' EXIT
+          docker compose up --build --wait --wait-timeout 200
+          bash scripts/smoke.sh
+  pages:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/configure-pages@v6.0.0
+      - id: deploy
+        uses: actions/deploy-pages@v5.0.1

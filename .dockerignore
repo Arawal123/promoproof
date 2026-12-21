@@ -1,0 +1,8 @@
+**/target
+.git
+.env*
+web
+docs
+benchmarks
+**/*.log
+.github
