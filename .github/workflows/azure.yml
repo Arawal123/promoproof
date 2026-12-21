@@ -1,0 +1,56 @@
+name: Deploy approved AKS environment
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type DEPLOY to roll out to the existing cluster
+        required: true
+permissions:
+  contents: read
+  id-token: write
+concurrency: azure-production
+jobs:
+  rollout:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY'
+    environment: azure-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ACR: ${{ vars.ACR }}
+      RG: ${{ vars.RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: {persist-credentials: false}
+      - uses: azure/login@v2.3.2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/use-kubelogin@v1.3
+        with:
+          kubelogin-version: latest
+      - name: Push immutable revision tags
+        run: |
+          az acr login -n "$ACR"
+          for role in api worker; do
+            image="$ACR.azurecr.io/$role:$GITHUB_SHA"
+            docker build --build-arg SERVICE="$role" -t "$image" -f infra/docker/Dockerfile .
+            docker push "$image"
+          done
+      - name: Apply workloads and wait for probes
+        run: |
+          az aks get-credentials -g "$RG" -n proof-aks
+          kubelogin convert-kubeconfig -l azurecli
+          sed -e "s|REGISTRY/|$ACR.azurecr.io/|g" -e "s/:TAG/:$GITHUB_SHA/g" infra/kubernetes/workloads.yaml | kubectl -n proof apply -f -
+          for role in api worker; do
+            kubectl -n proof rollout status deployment/"$role" --timeout=6m
+          done
+      - name: Check through the Kubernetes API tunnel
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          kubectl -n proof port-forward service/api 8080:80 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl -fsS --retry 12 --retry-connrefused http://127.0.0.1:8080/api/v1/health
+          bash scripts/smoke.sh
