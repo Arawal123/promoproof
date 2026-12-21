@@ -1,0 +1,25 @@
+{
+  "title": "The Barcode Doppelgänger",
+  "story": "A full-size offer accidentally matches the mini pack.",
+  "fix": "The category contains two packaging variants. Target the full-size SKU in both the predicate and effect.",
+  "source": "promotion \"PACK\" {\n  version: 1;\n  when: count(\"FRUIT\") >= 2;\n  apply: buy_get(\"FRUIT\", 1, 1);\n}",
+  "reference": "promotion \"PACK\" {\n  version: 2;\n  when: count(\"MANGO\") >= 2;\n  apply: buy_get(\"MANGO\", 1, 1);\n}",
+  "initial": {
+    "items": [
+      {
+        "sku": "MINI",
+        "qty": 2
+      },
+      {
+        "sku": "MANGO",
+        "qty": 1
+      }
+    ],
+    "store": "BOM",
+    "region": "IN-MH",
+    "zone": "Asia/Kolkata",
+    "at": "2026-12-31T19:00:00Z",
+    "member": true,
+    "book": "v1"
+  }
+}

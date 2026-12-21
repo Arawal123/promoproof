@@ -1,0 +1,21 @@
+{
+  "title": "The Retry That Charged Twice",
+  "story": "Import the same transaction twice and inspect the duplicate evidence in Receipts.",
+  "fix": "Two deliveries have the same receipt ID. Keep one transaction. Use the connected API to exercise the PostgreSQL unique constraint.",
+  "source": "promotion \"RETRY\" {\n  version: 1;\n  when: count(\"MANGO\") >= 2;\n  apply: fixed_off(INR 50);\n}",
+  "reference": "promotion \"RETRY\" {\n  version: 2;\n  when: count(\"MANGO\") >= 2;\n  apply: fixed_off(INR 50);\n}",
+  "initial": {
+    "items": [
+      {
+        "sku": "MANGO",
+        "qty": 2
+      }
+    ],
+    "store": "BOM",
+    "region": "IN-MH",
+    "zone": "Asia/Kolkata",
+    "at": "2026-12-31T19:00:00Z",
+    "member": true,
+    "book": "v1"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "title": "The Invisible Price Revision",
+  "story": "A later price book adds ₹20 per mango. Reconstruct the original receipt in Receipts.",
+  "fix": "Book v2 prices mangoes at ₹170. Resolve the purchase instant to v1 to recover the ₹150 unit price.",
+  "source": "promotion \"REVISION\" {\n  version: 1;\n  when: subtotal(\"FRUIT\") >= INR 200;\n  apply: percent_off(\"MANGO\", 10);\n}",
+  "reference": "promotion \"REVISION\" {\n  version: 2;\n  when: subtotal(\"FRUIT\") >= INR 200;\n  apply: percent_off(\"MANGO\", 10);\n}",
+  "initial": {
+    "items": [
+      {
+        "sku": "MANGO",
+        "qty": 2
+      }
+    ],
+    "store": "BOM",
+    "region": "IN-MH",
+    "zone": "Asia/Kolkata",
+    "at": "2026-12-31T19:00:00Z",
+    "member": true,
+    "book": "v2"
+  }
+}

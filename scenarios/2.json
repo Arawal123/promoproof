@@ -1,0 +1,25 @@
+{
+  "title": "The Loyalty Double Dip",
+  "story": "A member qualifies for two offers. Only the higher priority offer should pay.",
+  "fix": "Both rules allow stacking. The repair puts both offers in one group, so CARE wins by priority.",
+  "source": "promotion \"CARE\" {\n  version: 1;\n  when: count(\"CARE\") >= 1;\n  apply: fixed_off(INR 20);\n  priority: 50;\n  stack: allow;\n}\npromotion \"LOYALTY\" {\n  version: 1;\n  when: member && count(\"CARE\") >= 1;\n  apply: percent_off(\"CARE\", 10);\n  stack: allow;\n}",
+  "reference": "promotion \"CARE\" {\n  version: 2;\n  when: count(\"CARE\") >= 1;\n  apply: fixed_off(INR 20);\n  priority: 50;\n  stack: exclusive(\"CARE\");\n}\npromotion \"LOYALTY\" {\n  version: 2;\n  when: member && count(\"CARE\") >= 1;\n  apply: percent_off(\"CARE\", 10);\n  stack: exclusive(\"CARE\");\n}",
+  "initial": {
+    "items": [
+      {
+        "sku": "BALM",
+        "qty": 1
+      },
+      {
+        "sku": "WASH",
+        "qty": 1
+      }
+    ],
+    "store": "BOM",
+    "region": "IN-MH",
+    "zone": "Asia/Kolkata",
+    "at": "2026-12-31T19:00:00Z",
+    "member": true,
+    "book": "v1"
+  }
+}

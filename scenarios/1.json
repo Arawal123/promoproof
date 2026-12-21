@@ -1,0 +1,21 @@
+{
+  "title": "The Midnight Mango Incident",
+  "story": "The offer opens at midnight in Mumbai. What happens when midnight is stored as UTC?",
+  "fix": "UTC midnight delays opening by 5½ hours. The corrected bounds carry the store offset.",
+  "source": "promotion \"MIDNIGHT\" {\n  version: 1;\n  valid_from: \"2027-01-01T00:00:00Z\";\n  valid_until: \"2027-01-08T00:00:00Z\";\n  when: count(\"MANGO\") >= 2;\n  apply: percent_off(\"MANGO\", 15);\n}",
+  "reference": "promotion \"MIDNIGHT\" {\n  version: 2;\n  valid_from: \"2027-01-01T00:00:00+05:30\";\n  valid_until: \"2027-01-08T00:00:00+05:30\";\n  when: count(\"MANGO\") >= 2;\n  apply: percent_off(\"MANGO\", 15);\n}",
+  "initial": {
+    "items": [
+      {
+        "sku": "MANGO",
+        "qty": 2
+      }
+    ],
+    "store": "BOM",
+    "region": "IN-MH",
+    "zone": "Asia/Kolkata",
+    "at": "2026-12-31T19:00:00Z",
+    "member": true,
+    "book": "v1"
+  }
+}

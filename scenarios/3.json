@@ -1,0 +1,33 @@
+{
+  "title": "The Cheapest-Item Paradox",
+  "story": "Three care items earn the cheapest one free. A trial sachet should never count.",
+  "fix": "A free sample becomes the cheapest item. Filtering it before counting and selection restores the soap discount.",
+  "source": "promotion \"CARE_TRIO\" {\n  version: 1;\n  when: count(\"CARE\") >= 3;\n  apply: cheapest_free(\"CARE\", 3);\n  cap: INR 200;\n}",
+  "reference": "promotion \"CARE_TRIO\" {\n  version: 2;\n  when: count(\"CARE\") >= 3;\n  apply: cheapest_free(\"CARE\", 3);\n  exclude: \"SAMPLE\";\n  cap: INR 200;\n}",
+  "initial": {
+    "items": [
+      {
+        "sku": "WASH",
+        "qty": 1
+      },
+      {
+        "sku": "SOAP",
+        "qty": 1
+      },
+      {
+        "sku": "BALM",
+        "qty": 1
+      },
+      {
+        "sku": "SAMPLE",
+        "qty": 1
+      }
+    ],
+    "store": "BOM",
+    "region": "IN-MH",
+    "zone": "Asia/Kolkata",
+    "at": "2026-12-31T19:00:00Z",
+    "member": true,
+    "book": "v1"
+  }
+}

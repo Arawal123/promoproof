@@ -1,0 +1,29 @@
+{
+  "title": "The One-Rupee Mystery",
+  "story": "A ₹50 fruit voucher pays out ₹51. Which items actually trigger it?",
+  "fix": "The voucher cap allows an extra rupee. Lower the cap to ₹50 and compare the same basket.",
+  "source": "promotion \"MANGO_PAIR\" {\n  version: 1;\n  region: \"IN-MH\";\n  when: count(\"MANGO\") >= 2;\n  apply: fixed_off(INR 51);\n  cap: INR 51;\n}",
+  "reference": "promotion \"MANGO_PAIR\" {\n  version: 2;\n  region: \"IN-MH\";\n  when: count(\"MANGO\") >= 2;\n  apply: fixed_off(INR 51);\n  cap: INR 50;\n}",
+  "initial": {
+    "items": [
+      {
+        "sku": "MANGO",
+        "qty": 2
+      },
+      {
+        "sku": "SOAP",
+        "qty": 1
+      },
+      {
+        "sku": "BAG",
+        "qty": 1
+      }
+    ],
+    "store": "BOM",
+    "region": "IN-MH",
+    "zone": "Asia/Kolkata",
+    "at": "2026-12-31T19:00:00Z",
+    "member": true,
+    "book": "v1"
+  }
+}
