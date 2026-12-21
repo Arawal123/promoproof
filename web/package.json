@@ -1,0 +1,31 @@
+{
+  "name": "promoproof",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "tsx --test tests/engine.test.ts",
+    "e2e": "playwright test",
+    "format": "prettier --check src tests *.ts"
+  },
+  "dependencies": {
+    "react": "latest",
+    "react-dom": "latest",
+    "lucide-react": "latest",
+    "@fontsource-variable/inter": "latest",
+    "@fontsource/ibm-plex-mono": "latest",
+    "@noble/hashes": "latest"
+  },
+  "devDependencies": {
+    "vite": "latest",
+    "typescript": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@types/node": "latest",
+    "@playwright/test": "latest",
+    "prettier": "latest",
+    "tsx": "latest"
+  }
+}
