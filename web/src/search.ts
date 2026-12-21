@@ -13,7 +13,39 @@ export type Config = {
   seed: number;
   limit: number;
   ceiling?: number;
+  guided?: boolean;
 };
+export type Observation = {
+  kind: "candidate" | "reduce" | "reproduce";
+  trial: number;
+  basket: Basket;
+  actual: number;
+  expected: number;
+  issue: string | null;
+  operation?: string;
+  kept?: boolean;
+};
+// Probe individual products and the basket just below each quantity boundary
+// before testing the complete input. All offers and conditions still run.
+function probes(initial: Basket, seed: number): Basket[] {
+  const items = initial.items;
+  const first = items.map((_, i) => ({
+    ...initial,
+    items: [{ ...items[(i + (seed >>> 0)) % items.length], qty: 1 }],
+  }));
+  for (const line of items)
+    if (line.qty > 1)
+      first.push({
+        ...initial,
+        items: items.map((t) =>
+          t === line ? { ...line, qty: line.qty - 1 } : t,
+        ),
+      });
+  const unique = new Map(
+    [...first, initial].map((b) => [JSON.stringify(b), b]),
+  );
+  return Array.from(unique.values());
+}
 export async function search(
   spec: Config,
   progress = (n: number) => {
@@ -37,6 +69,29 @@ export async function search(
     ),
   ];
   const ids = Object.keys(catalog).sort();
+  const prefix = spec.guided ? probes(initial, seed) : [initial];
+  const events: Observation[] = [];
+  let trial = 0;
+  function observe(
+    kind: Observation["kind"],
+    p: Program,
+    basket: Basket,
+    issue: string | null,
+    operation?: string,
+    kept?: boolean,
+  ) {
+    if (kind === "candidate" && trial > 12 && !issue) return;
+    events.push({
+      kind,
+      trial,
+      basket,
+      actual: evaluate(p, basket).discount,
+      expected: evaluate(oracle, basket).discount,
+      issue,
+      operation,
+      kept,
+    });
+  }
   function check(p: Program, b: Basket) {
     const a = evaluate(p, b);
     if (a.total < 0 || a.lines.reduce((s, l) => s + l.net, 0) !== a.total)
@@ -78,6 +133,11 @@ export async function search(
       p = program,
       changed = true;
     const history: string[] = [];
+    function accept(next: Basket, policy: Program, op: string) {
+      const result = check(policy, next);
+      observe("reduce", policy, next, result, op, result === issue);
+      return result === issue;
+    }
     while (changed) {
       changed = false;
       for (let j = 0; j < b.items.length; j++) {
@@ -86,7 +146,7 @@ export async function search(
           const copy = b.items.slice();
           copy.splice(j, 1, ...(qty ? [{ ...item, qty }] : []));
           const next = { ...b, items: copy };
-          if (check(p, next) === issue) {
+          if (accept(next, p, item.sku + " × " + item.qty + " → " + qty)) {
             history.push(item.sku + " × " + item.qty + " → " + qty);
             b = next;
             changed = true;
@@ -94,7 +154,7 @@ export async function search(
           }
         }
       }
-      if (b.member && check(p, { ...b, member: false }) === issue) {
+      if (b.member && accept({ ...b, member: false }, p, "Remove membership")) {
         history.push("Removed membership");
         b = { ...b, member: false };
         changed = true;
@@ -106,13 +166,17 @@ export async function search(
         )
           continue;
         const next = { ...p, rules: p.rules.filter((r) => r !== rule) };
-        if (check(next, b) === issue) {
+        if (accept(b, next, "Remove rule " + rule.name)) {
           history.push("Removed " + rule.name);
           p = next;
           changed = true;
         }
       }
     }
+    const replay = check(p, b);
+    observe("reproduce", p, b, replay);
+    if (replay !== issue)
+      throw Error("Reduced basket no longer reproduces the original failure");
     return {
       id: hash(JSON.stringify([spec, b, p, issue])),
       issue,
@@ -126,12 +190,12 @@ export async function search(
   for (let i = 0; i < limit; i++) {
     if (i % 100 === 0) {
       progress(i);
-      await new Promise((r) => setTimeout(r, 0));
+      if (i > 0) await new Promise((r) => setTimeout(r, 0));
     }
     const r = program.rules[i % program.rules.length];
     const basket: Basket =
-      i === 0
-        ? initial
+      i < prefix.length
+        ? prefix[i]
         : {
             ...initial,
             items:
@@ -152,9 +216,12 @@ export async function search(
             store:
               i % 7 === 0 ? "BLR" : r.store === "*" ? initial.store : r.store,
           };
+    trial = i + 1;
     const issue = check(program, basket);
-    if (issue) return { spec, explored: i + 1, witness: reduce(basket, issue) };
+    observe("candidate", program, basket, issue);
+    if (issue)
+      return { spec, events, explored: i + 1, witness: reduce(basket, issue) };
   }
-  return { spec, explored: limit, witness: null };
+  return { spec, events, explored: limit, witness: null };
 }
 export type Report = Awaited<ReturnType<typeof search>>;

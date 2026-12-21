@@ -30,6 +30,9 @@ import {
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./style.css";
+import "./instrument.css";
+import { Discovery, incidentCopy, rules } from "./discovery";
+import { Architecture } from "./architecture";
 import { type Basket, catalog, unit, compile, evaluate } from "./engine";
 import { search, type Report, type Config } from "./search";
 import { sample, reconcile } from "./receipts";
@@ -49,7 +52,15 @@ const cases = Object.entries(
   .sort()
   .map(([, x]) => x);
 const repo = "https://github.com/Arawal123/promoproof";
-const pages = ["Lab", "Compiler", "Receipts", "Compare", "Incidents", "System"];
+const pages = [
+  "Investigate",
+  "Compiler",
+  "Receipts",
+  "Compare",
+  "Incidents",
+  "System",
+  "Lab",
+];
 const titles = [
   "Counterexample Lab",
   "PPL Compiler Studio",
@@ -70,11 +81,10 @@ const go = (i: number) => {
   location.hash = pages[i].toLowerCase();
   window.scrollTo(0, 0);
 };
-const page = () =>
-  Math.max(
-    0,
-    pages.findIndex((k) => k.toLowerCase() === location.hash.slice(1)),
-  );
+const page = () => {
+  const v = pages.findIndex((k) => k.toLowerCase() === location.hash.slice(1));
+  return v < 0 ? 6 : v;
+};
 function attempt<T>(fn: () => T) {
   try {
     return { value: fn(), error: "" };
@@ -95,6 +105,27 @@ function exportFile(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function App() {
+  useEffect(() => {
+    const close = (e: Event) => {
+      document.querySelectorAll("nav details[open]").forEach((d) => {
+        if (!d.contains(e.target as Node) || (e.target as Element).closest("a"))
+          d.removeAttribute("open");
+      });
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape")
+        document.querySelectorAll("nav details[open]").forEach((d) => {
+          d.removeAttribute("open");
+          d.querySelector("summary")?.focus();
+        });
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", key);
+    };
+  }, []);
   const [view, V] = useState(page),
     [index, I] = useState(0),
     [source, S] = useState(cases[0].source),
@@ -117,6 +148,7 @@ function App() {
   useEffect(() => {
     const change = () => {
       V(page());
+      window.scrollTo(0, 0);
       A("");
       O(false);
     };
@@ -269,22 +301,37 @@ function App() {
         <div className="wrap top">
           <a href="#lab" className="brand">
             <img src="./mark.svg" alt="" />
-            PROMOPROOF
+            PromoProof
           </a>
-          <nav>
-            {pages.map((x, i) => {
-              const Icon = icons[i];
-              return (
-                <a
-                  href={"#" + x.toLowerCase()}
-                  className={view === i ? "active" : ""}
-                  key={x}
-                >
-                  <Icon />
-                  {x}
-                </a>
-              );
-            })}
+          <nav aria-label="Main">
+            <a href="#lab" className={view === 6 ? "active" : ""}>
+              Discovery
+            </a>
+            <a href="#incidents" className={view === 4 ? "active" : ""}>
+              Incidents
+            </a>
+            <details key={"i" + view}>
+              <summary className={[0, 2, 3].includes(view) ? "active" : ""}>
+                Investigate <ChevronDown />
+              </summary>
+              <div>
+                {[0, 3, 2].map((i) => (
+                  <a key={i} href={"#" + pages[i].toLowerCase()}>
+                    {["Basket & trace", "", "Receipts", "Compare"][i]}
+                  </a>
+                ))}
+              </div>
+            </details>
+            <details key={"e" + view}>
+              <summary className={[1, 5].includes(view) ? "active" : ""}>
+                Engineering <ChevronDown />
+              </summary>
+              <div>
+                <a href="#compiler">Compiler</a>
+                <a href="#system">System</a>
+                <a href={repo + "/actions"}>GitHub Actions ↗</a>
+              </div>
+            </details>
           </nav>
           <a href="#system" className="status">
             <i />
@@ -298,49 +345,73 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <div className="intro">
-          <div>
-            <div className="eyebrow">
-              <span />{" "}
-              {view === 0
-                ? "INTERACTIVE WORKBENCH"
-                : "PROMOPROOF / 0" + (view + 1)}
-            </div>
-            <h1>{titles[view]}</h1>
-            <p>
-              {
-                [
-                  "Find the smallest basket that breaks a promotion rule.",
-                  "Edit the source and inspect its normalized rules.",
-                  "Check observed totals against historical prices and the current policy.",
-                  "Price the same basket under two versions.",
-                  "Six checkout incidents, with reproducible synthetic inputs.",
-                  "Inspect the calculation path or connect your own API.",
-                ][view]
-              }
-            </p>
-          </div>
-          {view < 4 && (
-            <div className="scenario">
-              <label>Scenario</label>
-              <div>
-                <BookOpen />
-                <select
-                  aria-label="Scenario"
-                  value={index}
-                  onChange={(e) => load(+e.target.value)}
-                >
-                  {cases.map((c, i) => (
-                    <option key={i} value={i}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown />
+        {view === 6 ? (
+          <Discovery
+            key={index + "-" + JSON.stringify(spec)}
+            cases={cases}
+            index={index}
+            spec={spec}
+            load={load}
+            go={go}
+            actual={r}
+            expected={expected}
+            error={program.error || ref.error}
+            download={exportFile}
+            inspect={(record, destination) => {
+              const w = record.witness!;
+              B(w.b);
+              S(w.p.rules.map((r) => r.source).join("\n"));
+              R(record.spec.reference);
+              F(record);
+              H(record.spec);
+              go(destination);
+            }}
+          />
+        ) : (
+          <div className="intro">
+            <div>
+              <div className="eyebrow">
+                <span />{" "}
+                {view === 0
+                  ? "INTERACTIVE WORKBENCH"
+                  : "PROMOPROOF / 0" + (view + 1)}
               </div>
+              <h1>{titles[view]}</h1>
+              <p>
+                {
+                  [
+                    "Find the smallest basket that breaks a promotion rule.",
+                    "Edit the source and inspect its normalized rules.",
+                    "Check observed totals against historical prices and the current policy.",
+                    "Price the same basket under two versions.",
+                    "Six checkout incidents, with reproducible synthetic inputs.",
+                    "Inspect the calculation path or connect your own API.",
+                  ][view]
+                }
+              </p>
             </div>
-          )}
-        </div>
+            {view < 4 && (
+              <div className="scenario">
+                <label>Scenario</label>
+                <div>
+                  <BookOpen />
+                  <select
+                    aria-label="Scenario"
+                    value={index}
+                    onChange={(e) => load(+e.target.value)}
+                  >
+                    {cases.map((c, i) => (
+                      <option key={i} value={i}>
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {note && (
           <div className="notice" role="status">
             {note}
@@ -357,7 +428,11 @@ function App() {
                   </button>
                 </div>
                 <div className="inner">
-                  <p className="story">{item.story}</p>
+                  <p className="story">
+                    {source === item.source
+                      ? item.story
+                      : "Custom policy · inspect the resulting checkout below."}
+                  </p>
                   {code}
                   <div className="search">
                     <button
@@ -822,7 +897,8 @@ function App() {
               <section key={i} className="card pad">
                 <div className="eyebrow">INCIDENT 0{i + 1}</div>
                 <h2>{incident.title}</h2>
-                <p>{incident.story}</p>
+                <p>{rules[i + 1]}</p>
+                <p>{incidentCopy(i + 1)}</p>
                 <details>
                   <summary>
                     <ChevronDown /> Cause and correction
@@ -832,7 +908,7 @@ function App() {
                 <button
                   onClick={() => {
                     load(i + 1);
-                    go(i < 4 ? 0 : 2);
+                    go(i < 4 ? 6 : 2);
                   }}
                 >
                   Open investigation <ChevronRight />
@@ -842,32 +918,7 @@ function App() {
           </div>
         )}
         <div hidden={view !== 5}>
-          <section className="card pad">
-            <h2>Execution paths</h2>
-            {[
-              [
-                "GitHub Pages → Browser lab",
-                "React loads the PPL editor and synthetic incidents. TypeScript evaluates integer paise and runs bounded searches in this tab.",
-              ],
-              [
-                "Authenticated API → PostgreSQL",
-                "Spring Boot validates policy and receipt writes. A transaction stores evidence and the outbox event together.",
-              ],
-              [
-                "Outbox → Worker → Reconciliation",
-                "Workers claim jobs with database locks, run Java pricing and save findings for polling. The API and worker run separately from Pages.",
-              ],
-            ].map(([title, copy]) => (
-              <details key={title}>
-                <summary>
-                  <ChevronDown />
-                  {title}
-                </summary>
-                <p>{copy}</p>
-              </details>
-            ))}
-            <a href={repo + "/actions"}>View GitHub Actions ↗</a>
-          </section>
+          <Architecture {...{ spec, report, repo }} />
           <Connection {...{ spec, csv, online, setOnline: N }} />
         </div>
         <footer>

@@ -1,8 +1,8 @@
 import type { Rule, Program, Result } from "./engine";
 import { Check, ChevronDown, FileCode2, GitBranch } from "lucide-react";
 export const money = (p: number) =>
-  "₹" +
-  (p / 100).toLocaleString("en-IN", {
+  (p < 0 ? "-₹" : "₹") +
+  (Math.abs(p) / 100).toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

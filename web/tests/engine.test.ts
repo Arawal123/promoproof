@@ -36,3 +36,36 @@ test("diagnostics and search replay", async () => {
     null,
   );
 });
+test("Every discovery frame agrees with a fresh checkout, including rejected cuts", async () => {
+  for (let n = 0; n < 5; n++) {
+    const c = JSON.parse(readFileSync("../scenarios/" + n + ".json", "utf8"));
+    const spec = {
+      initial: c.initial,
+      source: c.source,
+      reference: c.reference,
+      limit: 500,
+      seed: 73,
+      guided: true,
+    };
+    const report = await search(spec);
+    assert.deepEqual(report, await search(spec));
+    assert.ok(report.witness);
+    const actual = compile(c.source),
+      expected = compile(c.reference);
+    for (const event of report.events) {
+      assert.equal(event.actual, evaluate(actual, event.basket).discount);
+      assert.equal(event.expected, evaluate(expected, event.basket).discount);
+      if (event.kind === "reduce")
+        assert.equal(event.kept, event.issue === report.witness.issue);
+    }
+    assert.equal(
+      report.events.filter((f) => f.kind === "candidate").length,
+      report.explored,
+    );
+    assert.equal(report.events.at(-1)?.kind, "reproduce");
+    assert.equal(report.events.at(-1)?.issue, report.witness.issue);
+    const corrected = await search({ ...spec, source: c.reference });
+    assert.equal(corrected.witness, null);
+    assert.equal(corrected.explored, 500);
+  }
+});
