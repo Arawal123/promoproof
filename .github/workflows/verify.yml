@@ -51,12 +51,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with: {persist-credentials: false}
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
       - name: Build and exercise API and worker
         run: |
           export POSTGRES_PASSWORD=$(openssl rand -hex 24) ADMIN_TOKEN=$(openssl rand -hex 32)
           trap 'docker compose down -v' EXIT
           docker compose up --build --wait --wait-timeout 200
           bash scripts/smoke.sh
+          (cd web && npm ci && RECEIPTS=500 CLIENTS=2 WORKERS=1 npx tsx bench.ts --compose)
   pages:
     needs: verify
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
